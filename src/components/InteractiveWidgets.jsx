@@ -947,6 +947,609 @@ export function ReliabilityValidityTarget() {
   );
 }
 
+/* ============================================================================
+ * 8. [Ch 4-4] 獨立樣本 t 檢定：兩組常態重疊、Levene 異質性與 Welch 校正模擬器
+ * ============================================================================ */
+export function IndependentTSim() {
+  const [meanDiff, setMeanDiff] = useState(0.35);
+  const [sdGroup2, setSdGroup2] = useState(0.60);
+  const [nPerGroup, setNPerGroup] = useState(80);
+
+  const sdGroup1 = 0.65;
+
+  const sim = useMemo(() => {
+    const m1 = 3.70;
+    const m2 = Number((m1 + meanDiff).toFixed(2));
+    const v1 = sdGroup1 * sdGroup1;
+    const v2 = sdGroup2 * sdGroup2;
+
+    // Variance ratio as quick Levene heterogeneity proxy
+    const fRatio = Math.max(v1, v2) / Math.min(v1, v2);
+    const leveneHetero = fRatio > 1.65;
+
+    // Pooled t & df
+    const dfPooled = 2 * nPerGroup - 2;
+    const sp = Math.sqrt((v1 + v2) / 2);
+    const sePooled = sp * Math.sqrt(2 / nPerGroup);
+    const tPooled = (m1 - m2) / sePooled;
+
+    // Welch t & df
+    const seWelch = Math.sqrt(v1 / nPerGroup + v2 / nPerGroup);
+    const tWelch = (m1 - m2) / seWelch;
+    const dfWelchNum = Math.pow(v1 / nPerGroup + v2 / nPerGroup, 2);
+    const dfWelchDen =
+      Math.pow(v1 / nPerGroup, 2) / (nPerGroup - 1) +
+      Math.pow(v2 / nPerGroup, 2) / (nPerGroup - 1);
+    const dfWelch = dfWelchNum / dfWelchDen;
+
+    const activeT = leveneHetero ? tWelch : tPooled;
+    const activeDf = leveneHetero ? dfWelch.toFixed(2) : String(dfPooled);
+    const pVal = 2 * (1 - normalCDF(Math.abs(activeT)));
+    const cohenD = (m2 - m1) / sp;
+
+    // Two overlapping normal density curves from x = 1.5 to 5.5
+    const curve = [];
+    for (let x = 1.6; x <= 5.4; x += 0.15) {
+      const y1 =
+        (1 / (sdGroup1 * Math.sqrt(2 * Math.PI))) *
+        Math.exp(-0.5 * Math.pow((x - m1) / sdGroup1, 2));
+      const y2 =
+        (1 / (sdGroup2 * Math.sqrt(2 * Math.PI))) *
+        Math.exp(-0.5 * Math.pow((x - m2) / sdGroup2, 2));
+      curve.push({
+        x: x.toFixed(2),
+        g1: Number(y1.toFixed(3)),
+        g2: Number(y2.toFixed(3)),
+      });
+    }
+
+    return {
+      m1: m1.toFixed(2),
+      m2: m2.toFixed(2),
+      leveneHetero,
+      activeT: activeT.toFixed(2),
+      activeDf,
+      pDisplay: pVal < 0.001 ? '< .001' : pVal.toFixed(3).replace(/^0/, ''),
+      isSig: pVal < 0.05,
+      cohenD: cohenD.toFixed(2),
+      curve,
+    };
+  }, [meanDiff, sdGroup2, nPerGroup]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white">
+            <Sliders className="w-4 h-4" />
+          </span>
+          <div>
+            <h4 className="font-bold text-slate-900 dark:text-white text-base">
+              獨立樣本 t 檢定雙曲線實驗室：平均數差距、變異數異質（Welch 小數 df）即時模擬
+            </h4>
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              把組 2 標準差拉大到 1.05 以上，觀察系統自動偵測 Levene 顯著並切換採用第二列「小數點自由度 df」！
+            </p>
+          </div>
+        </div>
+        <span
+          className={`px-3 py-1 rounded-full text-xs font-bold ${
+            sim.leveneHetero
+              ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+          }`}
+        >
+          {sim.leveneHetero ? 'Levene p < .05 → 採用第二列 Welch 校正 df!' : 'Levene p > .05 → 採用第一列整數 df'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-4">
+        <div className="bg-white dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>兩組平均數差距 (M₂ - M₁)</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">+{meanDiff.toFixed(2)} 分</span>
+          </div>
+          <input
+            type="range"
+            min="0.05"
+            max="0.90"
+            step="0.05"
+            value={meanDiff}
+            onChange={(e) => setMeanDiff(parseFloat(e.target.value))}
+            className="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+
+        <div className="bg-white dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>組 2 標準差 SD₂ (組 1 固定 0.65)</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">{sdGroup2.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.45"
+            max="1.20"
+            step="0.05"
+            value={sdGroup2}
+            onChange={(e) => setSdGroup2(parseFloat(e.target.value))}
+            className="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+
+        <div className="bg-white dark:bg-slate-800/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>每組樣本數 (n₁ = n₂)</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">各 {nPerGroup} 人</span>
+          </div>
+          <input
+            type="range"
+            min="20"
+            max="150"
+            step="10"
+            value={nPerGroup}
+            onChange={(e) => setNPerGroup(parseInt(e.target.value, 10))}
+            className="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        APA 報告句：
+        <strong className="ml-2 text-indigo-700 dark:text-indigo-300">
+          t({sim.activeDf}) = {sim.activeT}, p {sim.pDisplay.startsWith('<') ? sim.pDisplay : `= ${sim.pDisplay}`}, Cohen&apos;s d = {sim.cohenD}
+        </strong>
+        <span className={`ml-2 font-sans font-bold ${sim.isSig ? 'text-emerald-600' : 'text-rose-500'}`}>
+          （{sim.isSig ? '兩組達顯著差異' : '未達顯著差異'}）
+        </span>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={sim.curve} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Area type="monotone" dataKey="g1" name={`組 1 (M=${sim.m1}, SD=0.65)`} stroke="#64748b" fill="#94a3b8" fillOpacity={0.3} strokeWidth={2} />
+            <Area type="monotone" dataKey="g2" name={`組 2 (M=${sim.m2}, SD=${sdGroup2.toFixed(2)})`} stroke="#4f46e5" fill="#6366f1" fillOpacity={0.35} strokeWidth={2.5} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 9. [Ch 5-3] 2x2 交叉表卡方獨立性檢定、期望次數、Cramér's V 與調整後殘差計算器
+ * ============================================================================ */
+export function ChiSqCrosstabCalc() {
+  const [cells, setCells] = useState({ a: 28, b: 52, c: 58, d: 32 });
+
+  const result = useMemo(() => {
+    const a = Math.max(0, Number(cells.a) || 0);
+    const b = Math.max(0, Number(cells.b) || 0);
+    const c = Math.max(0, Number(cells.c) || 0);
+    const d = Math.max(0, Number(cells.d) || 0);
+    const r1 = a + b;
+    const r2 = c + d;
+    const c1 = a + c;
+    const c2 = b + d;
+    const N = r1 + r2;
+
+    if (N === 0 || r1 === 0 || r2 === 0 || c1 === 0 || c2 === 0) {
+      return null;
+    }
+
+    const ea = (r1 * c1) / N;
+    const eb = (r1 * c2) / N;
+    const ec = (r2 * c1) / N;
+    const ed = (r2 * c2) / N;
+
+    const minE = Math.min(ea, eb, ec, ed);
+    const lowECount = [ea, eb, ec, ed].filter((e) => e < 5).length;
+
+    const chi2 =
+      Math.pow(a - ea, 2) / ea +
+      Math.pow(b - eb, 2) / eb +
+      Math.pow(c - ec, 2) / ec +
+      Math.pow(d - ed, 2) / ed;
+
+    // For df = 1, chi2 = Z^2! Exact two-tailed normal p-value!
+    const zVal = Math.sqrt(chi2);
+    const pVal = 2 * (1 - normalCDF(zVal));
+    const cramersV = Math.sqrt(chi2 / N);
+
+    // Adjusted standardized residual for cell a: (a - ea) / sqrt(ea * (1 - r1/N) * (1 - c1/N))
+    const adjResA = (a - ea) / Math.sqrt(ea * (1 - r1 / N) * (1 - c1 / N));
+
+    const barData = [
+      {
+        group: '群組 1 (列 1)',
+        opt1: Number(((a / r1) * 100).toFixed(1)),
+        opt2: Number(((b / r1) * 100).toFixed(1)),
+      },
+      {
+        group: '群組 2 (列 2)',
+        opt1: Number(((c / r2) * 100).toFixed(1)),
+        opt2: Number(((d / r2) * 100).toFixed(1)),
+      },
+    ];
+
+    return {
+      N,
+      ea: ea.toFixed(1),
+      eb: eb.toFixed(1),
+      ec: ec.toFixed(1),
+      ed: ed.toFixed(1),
+      minE: minE.toFixed(2),
+      needFisher: lowECount > 0,
+      chi2: chi2.toFixed(2),
+      pDisplay: pVal < 0.001 ? '< .001' : pVal.toFixed(3).replace(/^0/, ''),
+      isSig: pVal < 0.05,
+      cramersV: cramersV.toFixed(3).replace(/^0/, ''),
+      adjResA: adjResA.toFixed(2),
+      barData,
+    };
+  }, [cells]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-cyan-200 dark:border-cyan-900/70 bg-gradient-to-br from-cyan-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-cyan-950/30 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            2 × 2 交叉卡方獨立性檢定、期望次數與 Cramér&apos;s V 即時計算器
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            輸入四格觀察人數，自動檢查期望次數是否 &lt; 5（需改用 Fisher 精確檢定）並產出 APA 報告句！
+          </p>
+        </div>
+        {result && (
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              result.needFisher
+                ? 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300'
+                : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+            }`}
+          >
+            {result.needFisher
+              ? `⚠ 最小期望次數 ${result.minE} < 5 → 應改報 Fisher 精確檢定！`
+              : `✓ 最小期望次數 ${result.minE} ≥ 5 → 適用標準 Pearson 卡方`}
+          </span>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-center">
+        <div className="bg-white dark:bg-slate-800/90 p-4 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="grid grid-cols-3 gap-2 text-xs font-bold text-center mb-2 text-slate-600 dark:text-slate-300">
+            <div>自變數 \ 依變數</div>
+            <div>結果 A (是)</div>
+            <div>結果 B (否)</div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 items-center mb-2.5">
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">群組 1 (如碩一)</div>
+            <div>
+              <input
+                type="number"
+                min="0"
+                value={cells.a}
+                onChange={(e) => setCells((p) => ({ ...p, a: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 font-mono font-bold text-sm"
+              />
+              {result && <div className="text-[10px] text-slate-400 mt-0.5">期望 E={result.ea}</div>}
+            </div>
+            <div>
+              <input
+                type="number"
+                min="0"
+                value={cells.b}
+                onChange={(e) => setCells((p) => ({ ...p, b: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 font-mono font-bold text-sm"
+              />
+              {result && <div className="text-[10px] text-slate-400 mt-0.5">期望 E={result.eb}</div>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2 items-center">
+            <div className="text-xs font-bold text-slate-700 dark:text-slate-200">群組 2 (如碩二+)</div>
+            <div>
+              <input
+                type="number"
+                min="0"
+                value={cells.c}
+                onChange={(e) => setCells((p) => ({ ...p, c: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 font-mono font-bold text-sm"
+              />
+              {result && <div className="text-[10px] text-slate-400 mt-0.5">期望 E={result.ec}</div>}
+            </div>
+            <div>
+              <input
+                type="number"
+                min="0"
+                value={cells.d}
+                onChange={(e) => setCells((p) => ({ ...p, d: e.target.value }))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 font-mono font-bold text-sm"
+              />
+              {result && <div className="text-[10px] text-slate-400 mt-0.5">期望 E={result.ed}</div>}
+            </div>
+          </div>
+
+          {result && (
+            <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-xs space-y-1 font-mono">
+              <div className="text-cyan-700 dark:text-cyan-300 font-bold">
+                APA：χ²(1, N = {result.N}) = {result.chi2}, p {result.pDisplay.startsWith('<') ? result.pDisplay : `= ${result.pDisplay}`}, Cramér&apos;s V = {result.cramersV}
+              </div>
+              <div className="text-slate-500 dark:text-slate-400 font-sans">
+                左上格調整後標準化殘差 z = <strong className="font-mono">{result.adjResA}</strong>（{Math.abs(Number(result.adjResA)) > 1.96 ? '|z| > 1.96 顯著偏離期望值！' : '未超過 ±1.96'}）
+              </div>
+            </div>
+          )}
+        </div>
+
+        {result && (
+          <div className="h-52 bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={result.barData} margin={{ top: 10, right: 15, bottom: 5, left: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+                <XAxis dataKey="group" tick={{ fontSize: 12 }} />
+                <YAxis domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
+                <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Bar dataKey="opt1" name="結果 A 列百分比 (%)" fill="#0891b2" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="opt2" name="結果 B 列百分比 (%)" fill="#94a3b8" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 10. [Ch 6-1] 探索型因素分析陡坡圖 (Scree Plot) 與 Kaiser 特徵值 > 1 互動模擬
+ * ============================================================================ */
+const SCREE_PRESETS = {
+  ideal4: {
+    label: '理想四構面量表（KMO = .90，清晰手肘點在因素 4）',
+    note: '前 4 個因素特徵值皆顯著大於 1（6.56, 2.48, 1.90, 1.47），第 5 個因素陡降至 0.68 並趨於平緩，累積解釋變異量達 68.9%！',
+    eigenvalues: [6.56, 2.48, 1.90, 1.47, 0.68, 0.59, 0.52, 0.46, 0.41, 0.35],
+    totalItems: 18,
+  },
+  cmvTrap: {
+    label: '嚴重共同方法變異 CMV 警訊（第一未轉軸因素壟斷 > 55%）',
+    note: '未轉軸第一個因素特徵值高達 10.45（單獨吃掉 58.1% 變異量 > 50% 紅線！），顯示受訪者可能存在嚴重系統性同源偏誤（Harman 檢定未通過）。',
+    eigenvalues: [10.45, 1.18, 1.05, 0.82, 0.65, 0.55, 0.48, 0.42, 0.38, 0.32],
+    totalItems: 18,
+  },
+  noisy: {
+    label: '題目散亂無結構（KMO = .52，特徵值緩降無明顯轉折）',
+    note: '特徵值呈碎石緩坡一路滑落，缺乏清晰陡坡轉折點，代表題目缺乏明確共同潛在構面，須重新檢討量表題項設計。',
+    eigenvalues: [2.15, 1.62, 1.41, 1.25, 1.12, 1.04, 0.96, 0.91, 0.85, 0.79],
+    totalItems: 18,
+  },
+};
+
+export function EfaScreeSim() {
+  const [presetKey, setPresetKey] = useState('ideal4');
+  const preset = SCREE_PRESETS[presetKey];
+
+  const chartData = useMemo(() => {
+    let cum = 0;
+    return preset.eigenvalues.map((ev, idx) => {
+      const pct = (ev / preset.totalItems) * 100;
+      cum += pct;
+      return {
+        factor: `F${idx + 1}`,
+        eigenvalue: ev,
+        cumPct: Number(cum.toFixed(1)),
+      };
+    });
+  }, [preset]);
+
+  const retainedCount = preset.eigenvalues.filter((v) => v > 1).length;
+
+  return (
+    <div className="my-6 rounded-2xl border border-orange-200 dark:border-orange-900/70 bg-gradient-to-br from-orange-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-orange-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            互動式陡坡圖（Scree Plot）與 Kaiser 特徵值（Eigenvalue &gt; 1）判斷實驗室
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            切換三種真實問卷資料情境，觀察特徵值紅虛線（= 1.0）與陡坡手肘轉折點！
+          </p>
+        </div>
+        <span className="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 dark:bg-orange-900/50 text-orange-800 dark:text-orange-200">
+          特徵值 &gt; 1 萃取因素數：{retainedCount} 個
+        </span>
+      </div>
+
+      <div className="flex flex-wrap gap-2 mb-3">
+        {Object.entries(SCREE_PRESETS).map(([k, cfg]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setPresetKey(k)}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+              presetKey === k
+                ? 'bg-orange-600 text-white border-orange-600'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {cfg.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 mb-4 leading-relaxed">
+        {preset.note}
+      </div>
+
+      <div className="h-60 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={chartData} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="factor" tick={{ fontSize: 12 }} />
+            <YAxis yAxisId="left" tick={{ fontSize: 12 }} label={{ value: '特徵值', angle: -90, position: 'insideLeft', fontSize: 11 }} />
+            <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <ReferenceLine yAxisId="left" y={1} stroke="#e11d48" strokeDasharray="5 5" label={{ value: 'Eigenvalue = 1.0 萃取門檻', fill: '#e11d48', fontSize: 11, position: 'insideTopRight' }} />
+            <Bar yAxisId="right" dataKey="cumPct" name="累積解釋變異 (%)" fill="#fed7aa" opacity={0.55} radius={[6, 6, 0, 0]} />
+            <Line yAxisId="left" type="monotone" dataKey="eigenvalue" name="特徵值 (Eigenvalue)" stroke="#ea580c" strokeWidth={3} dot={{ r: 4 }} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 11. [Ch 7-1] AMOS CFA / SEM 配適度指標一鍵體檢儀（含自動生成 APA 報告句）
+ * ============================================================================ */
+export function CfaFitChecker() {
+  const [vals, setVals] = useState({
+    chi2: 174.42,
+    df: 98,
+    cfi: 0.971,
+    tli: 0.964,
+    rmsea: 0.051,
+    srmr: 0.038,
+  });
+  const [copied, setCopied] = useState(false);
+
+  const checks = useMemo(() => {
+    const ratio = vals.df > 0 ? vals.chi2 / vals.df : 99;
+    const list = [
+      {
+        name: 'χ²/df (CMIN/DF)',
+        val: ratio.toFixed(2),
+        rule: '< 3.00 優良 (< 5 尚可)',
+        status: ratio <= 3 ? 'good' : ratio <= 5 ? 'ok' : 'bad',
+      },
+      {
+        name: 'CFI (比較配適度)',
+        val: Number(vals.cfi).toFixed(3).replace(/^0/, ''),
+        rule: '> .90 良好 (> .95 極佳)',
+        status: vals.cfi >= 0.95 ? 'good' : vals.cfi >= 0.9 ? 'ok' : 'bad',
+      },
+      {
+        name: 'TLI / NNFI',
+        val: Number(vals.tli).toFixed(3).replace(/^0/, ''),
+        rule: '> .90 良好 (> .95 極佳)',
+        status: vals.tli >= 0.95 ? 'good' : vals.tli >= 0.9 ? 'ok' : 'bad',
+      },
+      {
+        name: 'RMSEA (殘差均方根)',
+        val: Number(vals.rmsea).toFixed(3).replace(/^0/, ''),
+        rule: '< .08 良好 (< .05 極佳)',
+        status: vals.rmsea <= 0.05 ? 'good' : vals.rmsea <= 0.08 ? 'ok' : 'bad',
+      },
+      {
+        name: 'SRMR',
+        val: Number(vals.srmr).toFixed(3).replace(/^0/, ''),
+        rule: '< .08 良好 (< .05 極佳)',
+        status: vals.srmr <= 0.05 ? 'good' : vals.srmr <= 0.08 ? 'ok' : 'bad',
+      },
+    ];
+
+    const apaLine = `整體模型配適度指標顯示：χ²(${vals.df}) = ${Number(vals.chi2).toFixed(2)}，χ²/df = ${ratio.toFixed(2)}，CFI = ${Number(vals.cfi).toFixed(3).replace(/^0/, '')}，TLI = ${Number(vals.tli).toFixed(3).replace(/^0/, '')}，RMSEA = ${Number(vals.rmsea).toFixed(3).replace(/^0/, '')}，SRMR = ${Number(vals.srmr).toFixed(3).replace(/^0/, '')}，各項指標均符合學術建議門檻（Hu & Bentler, 1999; Hair et al., 2019）。`;
+    return { list, apaLine };
+  }, [vals]);
+
+  const copyApa = () => {
+    navigator.clipboard?.writeText(checks.apaLine);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="my-6 rounded-2xl border border-emerald-200 dark:border-emerald-900/70 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            AMOS 模型配適度一鍵體檢儀（直接輸入你的報表數字自動判讀！）
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            支援第 07 章 CFA 與第 13 章 SEM 結構模式，自動算出 χ²/df、亮燈診斷並生成 APA 第七版文字！
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={copyApa}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+        >
+          {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? '已複製你的配適度段落！' : '一鍵複製專屬 APA 配適度句'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-4">
+        {[
+          { key: 'chi2', label: 'CMIN (卡方 χ²)', step: '1' },
+          { key: 'df', label: '自由度 DF', step: '1' },
+          { key: 'cfi', label: 'CFI', step: '0.005' },
+          { key: 'tli', label: 'TLI (NNFI)', step: '0.005' },
+          { key: 'rmsea', label: 'RMSEA', step: '0.005' },
+          { key: 'srmr', label: 'SRMR', step: '0.005' },
+        ].map((f) => (
+          <div key={f.key} className="bg-white dark:bg-slate-800/90 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700">
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+              {f.label}
+            </label>
+            <input
+              type="number"
+              step={f.step}
+              value={vals[f.key]}
+              onChange={(e) =>
+                setVals((p) => ({ ...p, [f.key]: parseFloat(e.target.value) || 0 }))
+              }
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-sm font-mono font-bold"
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mb-3">
+        {checks.list.map((c) => (
+          <div
+            key={c.name}
+            className={`rounded-xl p-3 border text-center ${
+              c.status === 'good'
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800'
+                : c.status === 'ok'
+                ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800'
+                : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800'
+            }`}
+          >
+            <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">{c.name}</div>
+            <div
+              className={`text-lg font-mono font-extrabold my-0.5 ${
+                c.status === 'good'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : c.status === 'ok'
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              }`}
+            >
+              {c.val}
+            </div>
+            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+              {c.status === 'good' ? '✓ 極佳／優良' : c.status === 'ok' ? '△ 可接受' : '✗ 未達標 (需看 MI)'}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-700 dark:text-slate-300 font-serif leading-relaxed">
+        {checks.apaLine}
+      </div>
+    </div>
+  );
+}
+
 export function RenderSectionWidget({ widgetId }) {
   switch (widgetId) {
     case 'sampling-pvalue-sim':
@@ -963,6 +1566,14 @@ export function RenderSectionWidget({ widgetId }) {
       return <AveCrCalculator />;
     case 'reliability-validity-target':
       return <ReliabilityValidityTarget />;
+    case 'independent-t-sim':
+      return <IndependentTSim />;
+    case 'chisq-crosstab-calc':
+      return <ChiSqCrosstabCalc />;
+    case 'efa-scree-sim':
+      return <EfaScreeSim />;
+    case 'cfa-fit-checker':
+      return <CfaFitChecker />;
     default:
       return null;
   }

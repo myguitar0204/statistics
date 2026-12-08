@@ -86,8 +86,8 @@ export default function DecisionTreeTool({ onNavigateSection }) {
         targetChapters: [
           { chId: 'ch02', secId: '2-4', label: 'Chapter 02 項目分析（2-4 綜合報表）' },
           { chId: 'ch03', secId: '3-1', label: 'Chapter 03 信度與效度分析（3-1 & 3-2）' },
-          { chId: 'ch06', secId: '6-1', label: 'Chapter 06 探索型因素分析（待擴充）' },
-          { chId: 'ch07', secId: '7-1', label: 'Chapter 07 驗證型因素分析 CFA（待擴充）' },
+          { chId: 'ch06', secId: '6-1', label: 'Chapter 06 探索型因素分析（6-1 & 6-2）' },
+          { chId: 'ch07', secId: '7-1', label: 'Chapter 07 驗證型因素分析 CFA（7-1 & 7-2）' },
         ],
       };
     }
@@ -101,7 +101,7 @@ export default function DecisionTreeTool({ onNavigateSection }) {
         why: '當自變數與依變數皆為「由多個題項衡量的潛在構面」，且欲同時估計測量誤差與多條路徑（含中介或跨群組比較）時，SEM 是最具公信力的方法。',
         targetChapters: [
           { chId: 'ch03', secId: '3-2', label: 'Chapter 03 效度分析（CR 與 AVE 計算器）' },
-          { chId: 'ch07', secId: '7-1', label: 'Chapter 07 驗證型因素分析 CFA（待擴充）' },
+          { chId: 'ch07', secId: '7-1', label: 'Chapter 07 驗證型因素分析 CFA（7-1 & 7-2）' },
           { chId: 'ch13', secId: '13-1', label: 'Chapter 13 結構方程模式 SEM（待擴充）' },
         ],
       };

@@ -102,10 +102,12 @@ export default function Sidebar({
           )}
         </div>
 
-        {/* Phase 1 Ready Progress */}
+        {/* Ready Chapters Progress */}
         <div className="mb-2.5">
           <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            <span>Phase 1 已開放章節 (Ch01-03)</span>
+            <span>
+              已開放實戰章節 (Ch01-Ch{chapters.filter((c) => c.status === 'ready').slice(-1)[0]?.number || '03'})
+            </span>
             <span className="font-mono text-indigo-600 dark:text-indigo-400">
               {stats.readyDone} / {stats.readyTotal} ({stats.readyPct}%)
             </span>
