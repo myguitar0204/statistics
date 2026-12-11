@@ -298,9 +298,9 @@ export default function DecisionTreeTool({ onNavigateSection }) {
         keyMetrics: ['間接效果 95% 信賴區間不含 0（中介）', '中心化交乘項 X×W 顯著與 ΔR²（干擾）', '簡單斜率圖'],
         why: '當模型包含「中介變數 M（X→M→Y）」或「干擾變數 W（調節 X→Y 斜率）」時，需採用階層迴歸、PROCESS 或 AMOS 拔靴法檢驗間接效果與交乘項！',
         targetChapters: [
-          { chId: 'ch01', secId: '1-4', label: 'Chapter 01 變數組合關係觀念（1-4 已開放！）' },
-          { chId: 'ch11', secId: '11-1', label: 'Chapter 11 徑路分析（待擴充）' },
-          { chId: 'ch12', secId: '12-1', label: 'Chapter 12 中介變數與干擾變數（12-1 ~ 12-5 待擴充）' },
+          { chId: 'ch01', secId: '1-4', label: 'Chapter 01 變數組合關係觀念（1-4）' },
+          { chId: 'ch11', secId: '11-1', label: 'Chapter 11 徑路分析（11-1 & 11-2）' },
+          { chId: 'ch12', secId: '12-1', label: 'Chapter 12 中介變數與干擾變數（待擴充）' },
         ],
       };
     }

@@ -1550,6 +1550,485 @@ export function CfaFitChecker() {
   );
 }
 
+/* ============================================================================
+ * 12. [Ch 8-1] 單因子 ANOVA 訊噪比實驗室：組間差距 (MSB) vs. 組內標準差 (MSW)
+ * ============================================================================ */
+export function AnovaFSim() {
+  const [groupGap, setGroupGap] = useState(0.35);
+  const [withinSd, setWithinSd] = useState(0.65);
+  const nPerGroup = 50; // 3 groups -> N = 150, df1 = 2, df2 = 147
+
+  const sim = useMemo(() => {
+    const m1 = Number((3.60 - groupGap * 0.5).toFixed(2));
+    const m2 = 3.90;
+    const m3 = Number((3.60 + groupGap * 1.1).toFixed(2));
+    const grandMean = (m1 + m2 + m3) / 3;
+
+    const ssb =
+      nPerGroup *
+      (Math.pow(m1 - grandMean, 2) +
+        Math.pow(m2 - grandMean, 2) +
+        Math.pow(m3 - grandMean, 2));
+    const df1 = 2;
+    const df2 = 3 * nPerGroup - 3;
+    const msb = ssb / df1;
+    const msw = withinSd * withinSd;
+    const ssw = msw * df2;
+    const sst = ssb + ssw;
+
+    const fVal = msb / msw;
+    const eta2 = ssb / sst;
+    // Approximate p-value for F(2, df2): for df1=2 and large df2, exp(-F) is the exact chi2(2)/2 survival function!
+    const pVal = Math.max(0.0001, Math.exp(-fVal));
+
+    const curve = [];
+    for (let x = 1.6; x <= 5.4; x += 0.15) {
+      const pdf = (m) =>
+        (1 / (withinSd * Math.sqrt(2 * Math.PI))) *
+        Math.exp(-0.5 * Math.pow((x - m) / withinSd, 2));
+      curve.push({
+        x: x.toFixed(2),
+        g1: Number(pdf(m1).toFixed(3)),
+        g2: Number(pdf(m2).toFixed(3)),
+        g3: Number(pdf(m3).toFixed(3)),
+      });
+    }
+
+    return {
+      m1: m1.toFixed(2),
+      m2: m2.toFixed(2),
+      m3: m3.toFixed(2),
+      msb: msb.toFixed(2),
+      msw: msw.toFixed(2),
+      fVal: fVal.toFixed(2),
+      eta2: eta2.toFixed(3).replace(/^0/, ''),
+      pDisplay: pVal < 0.001 ? '< .001' : pVal.toFixed(3).replace(/^0/, ''),
+      isSig: pVal < 0.05,
+      df1,
+      df2,
+      curve,
+    };
+  }, [groupGap, withinSd]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            單因子 ANOVA 訊噪比實驗室：F ＝ 組間均方 (MSB) ÷ 組內均方 (MSW)
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            拉大三組平均數距離（增強訊號 MSB）或縮小組內標準差（降低雜訊 MSW），觀察 F 值與效果量 η² 的變化！
+          </p>
+        </div>
+        <span
+          className={`px-3 py-1 rounded-full text-xs font-bold ${
+            sim.isSig
+              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300'
+              : 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300'
+          }`}
+        >
+          {sim.isSig ? '✓ 整體 F 達顯著 → 可進入事後比較！' : '✗ 整體 F 未顯著 → 停止事後比較'}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>組與組之間的平均數拉開幅度（訊號 MSB = {sim.msb}）</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">{groupGap.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.05"
+            max="0.80"
+            step="0.05"
+            value={groupGap}
+            onChange={(e) => setGroupGap(parseFloat(e.target.value))}
+            className="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+
+        <div className="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>組內個別差異標準差 SD（雜訊 MSW = {sim.msw}）</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">SD = {withinSd.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.40"
+            max="1.15"
+            step="0.05"
+            value={withinSd}
+            onChange={(e) => setWithinSd(parseFloat(e.target.value))}
+            className="w-full accent-indigo-600 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        APA 報告句：
+        <strong className="ml-2 text-indigo-700 dark:text-indigo-300">
+          F({sim.df1}, {sim.df2}) = {sim.fVal}, p {sim.pDisplay.startsWith('<') ? sim.pDisplay : `= ${sim.pDisplay}`}, η² = {sim.eta2}
+        </strong>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={sim.curve} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Area type="monotone" dataKey="g1" name={`碩一 (M=${sim.m1})`} stroke="#64748b" fill="#94a3b8" fillOpacity={0.25} strokeWidth={2} />
+            <Area type="monotone" dataKey="g2" name={`碩二 (M=${sim.m2})`} stroke="#0284c7" fill="#38bdf8" fillOpacity={0.25} strokeWidth={2} />
+            <Area type="monotone" dataKey="g3" name={`碩三+ (M=${sim.m3})`} stroke="#4f46e5" fill="#6366f1" fillOpacity={0.3} strokeWidth={2.5} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 13. [Ch 9-1] 散佈圖與 Pearson r 四大盲點實驗室（含倒 U 型曲線與單點離群綁架）
+ * ============================================================================ */
+const CORR_PATTERNS = {
+  linear_pos: {
+    label: '① 高度線性正相關 (r ≈ .82)',
+    note: '點群呈清晰左下往右上橢圓直線趨勢，無異常離群值，最適合使用 Pearson 積差相關！',
+    pts: [
+      { x: 1.5, y: 1.8 }, { x: 1.8, y: 2.2 }, { x: 2.1, y: 2.0 }, { x: 2.4, y: 2.7 },
+      { x: 2.7, y: 2.5 }, { x: 3.0, y: 3.2 }, { x: 3.2, y: 2.9 }, { x: 3.5, y: 3.6 },
+      { x: 3.8, y: 3.5 }, { x: 4.1, y: 4.2 }, { x: 4.4, y: 4.0 }, { x: 4.7, y: 4.6 },
+    ],
+  },
+  inverted_u: {
+    label: '② 倒 U 型拋物線陷阱 (Pearson r ≈ .00！)',
+    note: '【經典考題陷阱】壓力 X 與績效 Y 呈完美倒 U 型曲線（X 完全決定了 Y！），但左右正負斜率互相抵銷，算出來 Pearson r 竟然等於 .00！只看數字不畫散佈圖就會誤判「兩者無關」！',
+    pts: [
+      { x: 1.2, y: 1.6 }, { x: 1.6, y: 2.5 }, { x: 2.0, y: 3.4 }, { x: 2.4, y: 4.1 },
+      { x: 2.8, y: 4.5 }, { x: 3.0, y: 4.6 }, { x: 3.2, y: 4.5 }, { x: 3.6, y: 4.1 },
+      { x: 4.0, y: 3.4 }, { x: 4.4, y: 2.5 }, { x: 4.8, y: 1.6 },
+    ],
+  },
+  outlier_hijack: {
+    label: '③ 單一極端離群值綁架假象 (r 從 .02 暴衝到 .75！)',
+    note: '左下角 11 個正常人其實毫無相關（一團圓球 r = .02），只因為右上角混入 1 顆極端離群點 (9.2, 9.4)，整條相關係數就被綁架暴衝到 r = .75 假顯著！',
+    pts: [
+      { x: 2.0, y: 2.5 }, { x: 2.2, y: 3.1 }, { x: 2.5, y: 2.1 }, { x: 2.6, y: 3.0 },
+      { x: 2.8, y: 2.6 }, { x: 3.0, y: 2.2 }, { x: 3.0, y: 3.2 }, { x: 3.2, y: 2.7 },
+      { x: 3.4, y: 2.3 }, { x: 3.5, y: 3.0 }, { x: 2.4, y: 2.6 }, { x: 9.2, y: 9.4 },
+    ],
+  },
+  linear_neg: {
+    label: '④ 中高度線性負相關 (r ≈ -.79)',
+    note: '左上往右下傾斜（如教學互動越高，統計焦慮越低）。注意 r = -.79 的關聯強度跟 +.79 一樣強！',
+    pts: [
+      { x: 1.5, y: 4.6 }, { x: 1.9, y: 4.2 }, { x: 2.2, y: 4.4 }, { x: 2.5, y: 3.7 },
+      { x: 2.9, y: 3.5 }, { x: 3.2, y: 3.0 }, { x: 3.5, y: 3.2 }, { x: 3.9, y: 2.4 },
+      { x: 4.2, y: 2.6 }, { x: 4.5, y: 1.9 }, { x: 4.8, y: 1.7 },
+    ],
+  },
+};
+
+export function CorrelationScatterSim() {
+  const [patKey, setPatKey] = useState('linear_pos');
+  const pat = CORR_PATTERNS[patKey];
+
+  const rCalc = useMemo(() => {
+    const pts = pat.pts;
+    const n = pts.length;
+    const mx = pts.reduce((s, p) => s + p.x, 0) / n;
+    const my = pts.reduce((s, p) => s + p.y, 0) / n;
+    const num = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+    const dx = Math.sqrt(pts.reduce((s, p) => s + Math.pow(p.x - mx, 2), 0));
+    const dy = Math.sqrt(pts.reduce((s, p) => s + Math.pow(p.y - my, 2), 0));
+    const r = dx * dy === 0 ? 0 : num / (dx * dy);
+    return {
+      rStr: r.toFixed(2).replace(/^0/, '').replace(/^-0/, '-.'),
+      r2Pct: (r * r * 100).toFixed(1),
+    };
+  }, [pat]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-gradient-to-br from-rose-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-rose-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            為什麼跑相關前一定要看散佈圖？四大經典相關型態實驗室
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            點選「② 倒 U 型曲線」與「③ 單一離群點綁架」，親眼見證只看 Pearson r 數字有多容易被騙！
+          </p>
+        </div>
+        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-100 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200">
+          計算結果：Pearson r = {rCalc.rStr} (r² = {rCalc.r2Pct}%)
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+        {Object.entries(CORR_PATTERNS).map(([k, cfg]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setPatKey(k)}
+            className={`text-left px-3.5 py-2 rounded-xl text-xs font-semibold border transition ${
+              patKey === k
+                ? 'bg-rose-600 text-white border-rose-600'
+                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+            }`}
+          >
+            {cfg.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="p-3 rounded-xl bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 mb-4 leading-relaxed">
+        {pat.note}
+      </div>
+
+      <div className="h-60 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.3} />
+            <XAxis type="number" dataKey="x" name="變數 X" tick={{ fontSize: 11 }} />
+            <YAxis type="number" dataKey="y" name="變數 Y" tick={{ fontSize: 11 }} />
+            <ZAxis range={[85, 85]} />
+            <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Scatter name="觀察樣本點" data={pat.pts} fill="#e11d48" />
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 14. [Ch 10-1] OLS 線性迴歸模擬器：斜率 B、殘差雜訊與決定係數 R²
+ * ============================================================================ */
+export function RegressionOlsSim() {
+  const [trueSlope, setTrueSlope] = useState(0.65);
+  const [noiseLevel, setNoiseLevel] = useState(0.45);
+
+  const offsets = [-0.8, 0.6, -0.4, 0.9, -1.1, 0.3, 0.7, -0.5, 1.0, -0.7, 0.4, -0.2, 0.8, -0.9, 0.2];
+
+  const reg = useMemo(() => {
+    const xs = [1.2, 1.5, 1.8, 2.0, 2.3, 2.6, 2.8, 3.1, 3.3, 3.6, 3.9, 4.1, 4.4, 4.7, 4.9];
+    const pts = xs.map((x, idx) => {
+      const y = 1.4 + trueSlope * x + offsets[idx] * noiseLevel;
+      return { x, y: Number(y.toFixed(2)) };
+    });
+
+    const n = pts.length;
+    const mx = pts.reduce((s, p) => s + p.x, 0) / n;
+    const my = pts.reduce((s, p) => s + p.y, 0) / n;
+    const sxx = pts.reduce((s, p) => s + Math.pow(p.x - mx, 2), 0);
+    const sxy = pts.reduce((s, p) => s + (p.x - mx) * (p.y - my), 0);
+    const syy = pts.reduce((s, p) => s + Math.pow(p.y - my, 2), 0);
+
+    const b1 = sxy / sxx;
+    const b0 = my - b1 * mx;
+    const r2 = syy === 0 ? 0 : Math.pow(sxy, 2) / (sxx * syy);
+
+    const chartData = pts.map((p) => ({
+      x: p.x,
+      actualY: p.y,
+      hatY: Number((b0 + b1 * p.x).toFixed(2)),
+    }));
+
+    return {
+      b0: b0.toFixed(2),
+      b1: b1.toFixed(2),
+      beta: Math.sqrt(r2).toFixed(3).replace(/^0/, ''),
+      r2: r2.toFixed(3).replace(/^0/, ''),
+      r2Pct: (r2 * 100).toFixed(1),
+      chartData,
+    };
+  }, [trueSlope, noiseLevel]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-sky-200 dark:border-sky-900/70 bg-gradient-to-br from-sky-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            OLS 最小平方法迴歸實驗室：預測方程式 Ŷ ＝ b₀ ＋ b₁X 與解釋力 R²
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            調整迴歸斜率與殘差離散度，直觀理解為什麼「點越貼近紅線，殘差越小、決定係數 R² 越高」！
+          </p>
+        </div>
+        <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-sky-100 dark:bg-sky-900/50 text-sky-800 dark:text-sky-200">
+          解釋變異量 R² = {reg.r2} ({reg.r2Pct}%)
+        </span>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>真實影響斜率 B₁</span>
+            <span className="font-mono text-sky-600 dark:text-sky-400">{trueSlope.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.10"
+            max="1.00"
+            step="0.05"
+            value={trueSlope}
+            onChange={(e) => setTrueSlope(parseFloat(e.target.value))}
+            className="w-full accent-sky-600 cursor-pointer"
+          />
+        </div>
+
+        <div className="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>未解釋殘差雜訊大小 (σ_e)</span>
+            <span className="font-mono text-sky-600 dark:text-sky-400">{noiseLevel.toFixed(2)}</span>
+          </div>
+          <input
+            type="range"
+            min="0.10"
+            max="1.20"
+            step="0.05"
+            value={noiseLevel}
+            onChange={(e) => setNoiseLevel(parseFloat(e.target.value))}
+            className="w-full accent-sky-600 cursor-pointer"
+          />
+        </div>
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        估計迴歸預測式：
+        <strong className="ml-2 text-sky-700 dark:text-sky-300">
+          Ŷ = {reg.b0} + {reg.b1} X （標準化 β = {reg.beta}, R² = {reg.r2}）
+        </strong>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart data={reg.chartData} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="x" type="number" domain={[1, 5.2]} tick={{ fontSize: 11 }} />
+            <YAxis domain={[1, 6.5]} tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Scatter dataKey="actualY" name="實際觀察值 Y" fill="#0284c7" />
+            <Line type="monotone" dataKey="hatY" name="OLS 最佳配適迴歸線 Ŷ" stroke="#e11d48" strokeWidth={2.5} dot={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 15. [Ch 11-1] 徑路分析：直接效果、間接效果 (a×b)、總效果與殘差路徑計算器
+ * ============================================================================ */
+export function PathEffectCalc() {
+  const [pathA, setPathA] = useState(0.36);
+  const [pathB, setPathB] = useState(0.425);
+  const [pathCPrime, setPathCPrime] = useState(0.152);
+  const [endoR2, setEndoR2] = useState(0.461);
+
+  const res = useMemo(() => {
+    const indirect = pathA * pathB;
+    const total = pathCPrime + indirect;
+    const vaf = total !== 0 ? (indirect / total) * 100 : 0;
+    const residPath = Math.sqrt(Math.max(0, 1 - endoR2));
+
+    const chartRows = [
+      {
+        name: '效果拆解比較',
+        direct: Number(pathCPrime.toFixed(3)),
+        indirect: Number(indirect.toFixed(3)),
+        total: Number(total.toFixed(3)),
+      },
+    ];
+
+    return {
+      directStr: pathCPrime.toFixed(3).replace(/^0/, ''),
+      indirectStr: indirect.toFixed(3).replace(/^0/, ''),
+      totalStr: total.toFixed(3).replace(/^0/, ''),
+      vafPct: Math.max(0, vaf).toFixed(1),
+      residStr: residPath.toFixed(3).replace(/^0/, ''),
+      chartRows,
+    };
+  }, [pathA, pathB, pathCPrime, endoR2]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-violet-200 dark:border-violet-900/70 bg-gradient-to-br from-violet-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/25 p-5 shadow-sm">
+      <div className="mb-4">
+        <h4 className="font-bold text-slate-900 dark:text-white text-base">
+          徑路分析效果分解計算器：直接效果、間接效果 (a × b)、總效果與殘差路徑 √(1 - R²)
+        </h4>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          輸入你的論文標準化迴歸係數（a, b, c&apos;）與 R²，自動算出間接效果、總效果、中介佔比（VAF）與殘差箭頭係數！
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+        {[
+          { label: '路徑 a (X ➔ M)', val: pathA, setter: setPathA, max: 0.95 },
+          { label: '路徑 b (M ➔ Y)', val: pathB, setter: setPathB, max: 0.95 },
+          { label: "直接路徑 c' (X ➔ Y)", val: pathCPrime, setter: setPathCPrime, max: 0.95 },
+          { label: '內生變數 R²', val: endoR2, setter: setEndoR2, max: 0.95 },
+        ].map((item, idx) => (
+          <div key={idx} className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+              {item.label}
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              max={item.max}
+              value={item.val}
+              onChange={(e) => item.setter(Math.min(0.99, Math.max(0, parseFloat(e.target.value) || 0)))}
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-sm font-mono font-bold"
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4 text-center">
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">直接效果 (c&apos;)</div>
+          <div className="text-lg font-mono font-bold text-slate-900 dark:text-white">{res.directStr}</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">間接效果 (a × b)</div>
+          <div className="text-lg font-mono font-bold text-violet-600 dark:text-violet-400">{res.indirectStr}</div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">總效果 (c&apos; + ab) [VAF]</div>
+          <div className="text-lg font-mono font-bold text-emerald-600 dark:text-emerald-400">
+            {res.totalStr} <span className="text-xs">({res.vafPct}%)</span>
+          </div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">殘差路徑 e = √(1-R²)</div>
+          <div className="text-lg font-mono font-bold text-amber-600 dark:text-amber-400">{res.residStr}</div>
+        </div>
+      </div>
+
+      <div className="h-40 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={res.chartRows} layout="vertical" margin={{ top: 5, right: 25, bottom: 5, left: 20 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis type="number" domain={[0, 1]} tick={{ fontSize: 11 }} />
+            <YAxis dataKey="name" type="category" width={95} tick={{ fontSize: 12 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Bar dataKey="direct" stackId="a" name="直接效果 (c')" fill="#64748b" />
+            <Bar dataKey="indirect" stackId="a" name="間接效果 (a × b)" fill="#7c3aed" radius={[0, 6, 6, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 export function RenderSectionWidget({ widgetId }) {
   switch (widgetId) {
     case 'sampling-pvalue-sim':
@@ -1574,6 +2053,14 @@ export function RenderSectionWidget({ widgetId }) {
       return <EfaScreeSim />;
     case 'cfa-fit-checker':
       return <CfaFitChecker />;
+    case 'anova-f-sim':
+      return <AnovaFSim />;
+    case 'correlation-scatter-sim':
+      return <CorrelationScatterSim />;
+    case 'regression-ols-sim':
+      return <RegressionOlsSim />;
+    case 'path-effect-calc':
+      return <PathEffectCalc />;
     default:
       return null;
   }
