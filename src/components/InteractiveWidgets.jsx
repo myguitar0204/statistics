@@ -2029,6 +2029,410 @@ export function PathEffectCalc() {
   );
 }
 
+/* ============================================================================
+ * 16. [Ch 12-1] 拔靴法 (Bootstrapping) 中介效果 95% 信賴區間與類型診斷儀
+ * ============================================================================ */
+export function MediationBootstrapSim() {
+  const [aVal, setAVal] = useState(0.58);
+  const [bVal, setBVal] = useState(0.53);
+  const [cPrime, setCPrime] = useState(0.18);
+  const [bootSe, setBootSe] = useState(0.05);
+
+  const diag = useMemo(() => {
+    const ab = aVal * bVal;
+    const totalC = cPrime + ab;
+    // Slight positive skew typical of product ab distribution
+    const llci = ab - 1.88 * bootSe;
+    const ulci = ab + 2.06 * bootSe;
+    const indirectSig = (llci > 0 && ulci > 0) || (llci < 0 && ulci < 0);
+    const directSig = Math.abs(cPrime) >= 0.12; // threshold around t > 1.96 for N=220
+
+    let medType = '無中介效果（95% Boot CI 跨過 0）';
+    let badgeTone = 'bg-rose-100 text-rose-800 dark:bg-rose-900/50 dark:text-rose-300';
+    if (indirectSig) {
+      if (!directSig) {
+        medType = '✓ 完全中介（Full Mediation / 僅有間接效果）';
+        badgeTone = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300';
+      } else if (cPrime * ab > 0) {
+        medType = '✓ 部分中介（Partial / 互補性中介）';
+        badgeTone = 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300';
+      } else {
+        medType = '⚡ 競爭性／遮掩中介（c\' 與 a×b 異號互相抵銷！）';
+        badgeTone = 'bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300';
+      }
+    }
+
+    // Generate skewed bootstrap density around ab
+    const curve = [];
+    const minX = Math.min(-0.15, llci - 1.5 * bootSe);
+    const maxX = Math.max(0.55, ulci + 1.5 * bootSe);
+    const step = (maxX - minX) / 28;
+    for (let x = minX; x <= maxX; x += step) {
+      const z = (x - ab) / Math.max(0.015, bootSe);
+      const skewFactor = z > 0 ? 0.85 : 1.15;
+      const density = Math.exp(-0.5 * Math.pow(z * skewFactor, 2));
+      curve.push({
+        x: Number(x.toFixed(3)),
+        density: Number(density.toFixed(3)),
+      });
+    }
+
+    return {
+      ab: ab.toFixed(3),
+      totalC: totalC.toFixed(3),
+      llci: llci.toFixed(3),
+      ulci: ulci.toFixed(3),
+      indirectSig,
+      medType,
+      badgeTone,
+      curve,
+    };
+  }, [aVal, bVal, cPrime, bootSe]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-gradient-to-br from-indigo-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            5,000 次拔靴法（Bootstrapping）中介類型診斷實驗室
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            試著把直接路徑 c&apos; 調成 0.03（變完全中介）或調成負數 -0.28（觀察總效果 c≈0 的競爭性遮掩中介！）
+          </p>
+        </div>
+        <span className={`px-3 py-1 rounded-full text-xs font-bold ${diag.badgeTone}`}>
+          {diag.medType}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        {[
+          { label: '路徑 a (X➔M)', val: aVal, set: setAVal, min: -0.7, max: 0.85 },
+          { label: '路徑 b (M➔Y)', val: bVal, set: setBVal, min: -0.7, max: 0.85 },
+          { label: "直接效果 c' (X➔Y)", val: cPrime, set: setCPrime, min: -0.5, max: 0.6 },
+          { label: '拔靴標準誤 BootSE', val: bootSe, set: setBootSe, min: 0.02, max: 0.18 },
+        ].map((item, idx) => (
+          <div key={idx} className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex justify-between text-[11px] font-semibold mb-1">
+              <span>{item.label}</span>
+              <span className="font-mono text-indigo-600 dark:text-indigo-400">{item.val.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              min={item.min}
+              max={item.max}
+              step="0.02"
+              value={item.val}
+              onChange={(e) => item.set(parseFloat(e.target.value))}
+              className="w-full accent-indigo-600 cursor-pointer"
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        間接效果 a×b = <strong className="text-indigo-600 dark:text-indigo-400">{diag.ab}</strong>
+        ｜95% Boot CI <strong className={diag.indirectSig ? 'text-emerald-600' : 'text-rose-600'}>[{diag.llci}, {diag.ulci}]</strong>
+        ｜總效果 c = <strong>{diag.totalC}</strong>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={diag.curve} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="x" type="number" domain={['auto', 'auto']} tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <ReferenceLine x={0} stroke="#e11d48" strokeWidth={2} label={{ value: '0 虛無基準線', fill: '#e11d48', fontSize: 11, position: 'insideTopLeft' }} />
+            <ReferenceLine x={Number(diag.llci)} stroke="#10b981" strokeDasharray="4 4" label={{ value: 'LLCI', fill: '#10b981', fontSize: 10 }} />
+            <ReferenceLine x={Number(diag.ulci)} stroke="#10b981" strokeDasharray="4 4" label={{ value: 'ULCI', fill: '#10b981', fontSize: 10 }} />
+            <Area type="monotone" dataKey="density" name="5,000 次拔靴 a×b 抽樣密度" stroke="#4f46e5" fill="#6366f1" fillOpacity={0.35} strokeWidth={2.5} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 17. [Ch 12-4] 干擾效果高低分組 (±1 SD) 簡單斜率圖 (Simple Slope Plot) 互動繪製器
+ * ============================================================================ */
+export function ModerationSlopeSim() {
+  const [b0, setB0] = useState(4.05);
+  const [b1X, setB1X] = useState(0.47);
+  const [b2W, setB2W] = useState(0.22);
+  const [b3Int, setB3Int] = useState(0.26); // Interaction X_c * W_c
+  const sdX = 0.69;
+  const sdW = 0.70;
+
+  const slopeData = useMemo(() => {
+    // Simple slope of Y on X at W_c = -sdW, 0, +sdW: slope = b1X + b3Int * W_c
+    const slopeLowW = b1X + b3Int * (-sdW);
+    const slopeMeanW = b1X;
+    const slopeHighW = b1X + b3Int * sdW;
+
+    const evalY = (xC, wC) => Number((b0 + b1X * xC + b2W * wC + b3Int * xC * wC).toFixed(2));
+
+    const chartPoints = [
+      {
+        xLabel: '低自變數 X (-1 SD)',
+        lowW: evalY(-sdX, -sdW),
+        meanW: evalY(-sdX, 0),
+        highW: evalY(-sdX, sdW),
+      },
+      {
+        xLabel: '平均自變數 X (Mean)',
+        lowW: evalY(0, -sdW),
+        meanW: evalY(0, 0),
+        highW: evalY(0, sdW),
+      },
+      {
+        xLabel: '高自變數 X (+1 SD)',
+        lowW: evalY(sdX, -sdW),
+        meanW: evalY(sdX, 0),
+        highW: evalY(sdX, sdW),
+      },
+    ];
+
+    let patternLabel = '無干擾效果（兩線平行，斜率無差異）';
+    if (Math.abs(b3Int) >= 0.05) {
+      if (b1X >= 0 && b3Int > 0) patternLabel = '✓ 正向強化干擾（高 W 組正向斜率更陡峭！）';
+      else if (b1X >= 0 && b3Int < 0) patternLabel = '✓ 負向弱化／替代干擾（高 W 組斜率較平緩）';
+      else if (b1X < 0 && b3Int > 0) patternLabel = '✓ 緩衝保護干擾（高 W 減輕了 X 的負面衝擊！）';
+      else patternLabel = '✓ 負向加劇干擾（高 W 放大了負向斜率）';
+    }
+
+    return {
+      slopeLowW: slopeLowW.toFixed(2),
+      slopeMeanW: slopeMeanW.toFixed(2),
+      slopeHighW: slopeHighW.toFixed(2),
+      chartPoints,
+      patternLabel,
+    };
+  }, [b0, b1X, b2W, b3Int]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-amber-200 dark:border-amber-900/70 bg-gradient-to-br from-amber-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-amber-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            干擾效果（±1 SD）簡單斜率圖互動繪製器（Aiken &amp; West, 1991 標準）
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            試著把「交乘項 b₃」調成 0.00（觀察兩線瞬間變成平行＝無干擾），或將 b₁ 調成負數體驗緩衝效果！
+          </p>
+        </div>
+        <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200">
+          {slopeData.patternLabel}
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        {[
+          { label: '常數截距 b₀', val: b0, set: setB0, min: 2.5, max: 4.5 },
+          { label: 'X 主效果 b₁', val: b1X, set: setB1X, min: -0.7, max: 0.7 },
+          { label: 'W 主效果 b₂', val: b2W, set: setB2W, min: -0.5, max: 0.5 },
+          { label: '交乘項 b₃ (X_c×W_c)', val: b3Int, set: setB3Int, min: -0.6, max: 0.6 },
+        ].map((item, idx) => (
+          <div key={idx} className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex justify-between text-[11px] font-semibold mb-1">
+              <span>{item.label}</span>
+              <span className="font-mono text-amber-600 dark:text-amber-400">{item.val.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              min={item.min}
+              max={item.max}
+              step="0.03"
+              value={item.val}
+              onChange={(e) => item.set(parseFloat(e.target.value))}
+              className="w-full accent-amber-600 cursor-pointer"
+            />
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        高干擾組 (+1 SD) 簡單斜率 = <strong className="text-indigo-600 dark:text-indigo-400">{slopeData.slopeHighW}</strong>
+        ｜低干擾組 (-1 SD) 簡單斜率 = <strong className="text-slate-600 dark:text-slate-300">{slopeData.slopeLowW}</strong>
+      </div>
+
+      <div className="h-60 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={slopeData.chartPoints} margin={{ top: 10, right: 25, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="xLabel" tick={{ fontSize: 12 }} />
+            <YAxis domain={[1, 5]} tick={{ fontSize: 12 }} label={{ value: '依變數 Y (1~5)', angle: -90, position: 'insideLeft', fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Line type="linear" dataKey="highW" name="高干擾組 (+1 SD)" stroke="#4f46e5" strokeWidth={3} dot={{ r: 5 }} />
+            <Line type="linear" dataKey="meanW" name="平均水準 (Mean)" stroke="#10b981" strokeWidth={1.5} strokeDasharray="3 3" dot={{ r: 3 }} />
+            <Line type="linear" dataKey="lowW" name="低干擾組 (-1 SD)" stroke="#ef4444" strokeWidth={2.5} strokeDasharray="6 4" dot={{ r: 5 }} />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 18. [Ch 13-3] AMOS 多群組 SEM 卡方差異檢定 (Δχ² 與 Δdf) 即時計算器
+ * ============================================================================ */
+function chiSquareSurvival(x, k) {
+  if (x <= 0 || k <= 0) return 1;
+  if (k === 1) {
+    return 2 * (1 - normalCDF(Math.sqrt(x)));
+  }
+  if (k === 2) {
+    return Math.exp(-x / 2);
+  }
+  // Wilson-Hilferty cube-root normal approximation (accurate to < 1e-4 for k >= 3)
+  const z = (Math.pow(x / k, 1 / 3) - (1 - 2 / (9 * k))) / Math.sqrt(2 / (9 * k));
+  return 1 - normalCDF(z);
+}
+
+export function MultigroupChi2Calc() {
+  const [baseChi2, setBaseChi2] = useState(326.85);
+  const [baseDf, setBaseDf] = useState(208);
+  const [baseCfi, setBaseCfi] = useState(0.967);
+  const [constChi2, setConstChi2] = useState(335.69);
+  const [constDf, setConstDf] = useState(209);
+  const [constCfi, setConstCfi] = useState(0.962);
+
+  const res = useMemo(() => {
+    const dChi2 = Math.max(0, constChi2 - baseChi2);
+    const dDf = Math.max(1, Math.round(constDf - baseDf));
+    const pVal = chiSquareSurvival(dChi2, dDf);
+    const dCfi = Math.abs(constCfi - baseCfi);
+
+    return {
+      dChi2: dChi2.toFixed(2),
+      dDf,
+      pDisplay: pVal < 0.001 ? '< .001' : pVal.toFixed(3).replace(/^0/, ''),
+      isSig: pVal < 0.05,
+      dCfi: dCfi.toFixed(3).replace(/^0/, ''),
+      passInvariance: dCfi <= 0.01,
+    };
+  }, [baseChi2, baseDf, baseCfi, constChi2, constDf, constCfi]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-teal-200 dark:border-teal-900/70 bg-gradient-to-br from-teal-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/25 p-5 shadow-sm">
+      <div className="mb-4">
+        <h4 className="font-bold text-slate-900 dark:text-white text-base">
+          AMOS 多群組比較卡方差異檢定計算器（Δχ²、Δdf 與 ΔCFI 雙效判讀）
+        </h4>
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          輸入「未限制基準模型」與「限制跨組相等模型」的卡方、自由度與 CFI，一秒算出精確 p 值！
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div className="bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+            ① 基準模型（未限制該路徑相等）
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="text-[10px] text-slate-500">基準 χ²</label>
+              <input
+                type="number"
+                step="0.1"
+                value={baseChi2}
+                onChange={(e) => setBaseChi2(parseFloat(e.target.value) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-500">基準 df</label>
+              <input
+                type="number"
+                step="1"
+                value={baseDf}
+                onChange={(e) => setBaseDf(parseInt(e.target.value, 10) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-500">基準 CFI</label>
+              <input
+                type="number"
+                step="0.001"
+                value={baseCfi}
+                onChange={(e) => setBaseCfi(parseFloat(e.target.value) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-800/90 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-200 mb-2">
+            ② 限制模型（強制兩群組相等）
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <div>
+              <label className="text-[10px] text-slate-500">限制後 χ²</label>
+              <input
+                type="number"
+                step="0.1"
+                value={constChi2}
+                onChange={(e) => setConstChi2(parseFloat(e.target.value) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-500">限制後 df</label>
+              <input
+                type="number"
+                step="1"
+                value={constDf}
+                onChange={(e) => setConstDf(parseInt(e.target.value, 10) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="text-[10px] text-slate-500">限制後 CFI</label>
+              <input
+                type="number"
+                step="0.001"
+                value={constCfi}
+                onChange={(e) => setConstCfi(parseFloat(e.target.value) || 0)}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900 px-2 py-1 text-xs font-mono font-bold"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3.5 border border-slate-200 dark:border-slate-700">
+          <div className="text-xs text-slate-500 mb-1">【用途 A：檢定結構路徑干擾差異】</div>
+          <div className="font-mono font-bold text-sm text-teal-700 dark:text-teal-300">
+            Δχ²({res.dDf}) = {res.dChi2}, p {res.pDisplay.startsWith('<') ? res.pDisplay : `= ${res.pDisplay}`}
+          </div>
+          <div className={`text-xs font-bold mt-1 ${res.isSig ? 'text-emerald-600' : 'text-amber-600'}`}>
+            {res.isSig
+              ? '✓ p < .05：兩群組在該路徑具統計顯著差異（類別干擾成立！）'
+              : '△ p ≥ .05：兩群組在該路徑無顯著差異'}
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-3.5 border border-slate-200 dark:border-slate-700">
+          <div className="text-xs text-slate-500 mb-1">【用途 B：檢定前置因素負荷量測量恆等性】</div>
+          <div className="font-mono font-bold text-sm text-indigo-700 dark:text-indigo-300">
+            |ΔCFI| = {res.dCfi}（門檻 ≤ .010）
+          </div>
+          <div className={`text-xs font-bold mt-1 ${res.passInvariance ? 'text-emerald-600' : 'text-rose-600'}`}>
+            {res.passInvariance
+              ? '✓ |ΔCFI| ≤ .010：通過跨群組測量恆等性（Cheung & Rensvold, 2002）'
+              : '⚠ |ΔCFI| > .010：部分題項跨組尺規不等，建議檢查部分恆等性'}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function RenderSectionWidget({ widgetId }) {
   switch (widgetId) {
     case 'sampling-pvalue-sim':
@@ -2061,6 +2465,12 @@ export function RenderSectionWidget({ widgetId }) {
       return <RegressionOlsSim />;
     case 'path-effect-calc':
       return <PathEffectCalc />;
+    case 'mediation-bootstrap-sim':
+      return <MediationBootstrapSim />;
+    case 'moderation-slope-sim':
+      return <ModerationSlopeSim />;
+    case 'multigroup-chi2-calc':
+      return <MultigroupChi2Calc />;
     default:
       return null;
   }

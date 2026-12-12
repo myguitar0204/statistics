@@ -102,7 +102,7 @@ export default function DecisionTreeTool({ onNavigateSection }) {
         targetChapters: [
           { chId: 'ch03', secId: '3-2', label: 'Chapter 03 效度分析（CR 與 AVE 計算器）' },
           { chId: 'ch07', secId: '7-1', label: 'Chapter 07 驗證型因素分析 CFA（7-1 & 7-2）' },
-          { chId: 'ch13', secId: '13-1', label: 'Chapter 13 結構方程模式 SEM（待擴充）' },
+          { chId: 'ch13', secId: '13-1', label: 'Chapter 13 結構方程模式 SEM（13-1 ~ 13-3）' },
         ],
       };
     }
@@ -300,7 +300,7 @@ export default function DecisionTreeTool({ onNavigateSection }) {
         targetChapters: [
           { chId: 'ch01', secId: '1-4', label: 'Chapter 01 變數組合關係觀念（1-4）' },
           { chId: 'ch11', secId: '11-1', label: 'Chapter 11 徑路分析（11-1 & 11-2）' },
-          { chId: 'ch12', secId: '12-1', label: 'Chapter 12 中介變數與干擾變數（待擴充）' },
+          { chId: 'ch12', secId: '12-1', label: 'Chapter 12 中介變數與干擾變數（12-1 ~ 12-5）' },
         ],
       };
     }
