@@ -2433,6 +2433,513 @@ export function MultigroupChi2Calc() {
   );
 }
 
+/* ============================================================================
+ * 19. [Ch 14-5] 小樣本離群值對決：獨立樣本 t 檢定 vs. Mann-Whitney U 等級檢定
+ * ============================================================================ */
+export function NonparamRankSim() {
+  const [hasOutlier, setHasOutlier] = useState(true);
+
+  const comp = useMemo(() => {
+    const expRaw = [82, 88, 91, 95, 99, 104, 108, 115];
+    const ctrlBase = [122, 128, 135, 142, 149, 158, 166, 175];
+    const ctrlRaw = hasOutlier ? [...ctrlBase.slice(0, 7), 1180] : ctrlBase;
+
+    const mean = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+    const varS = (arr, m) =>
+      arr.reduce((a, b) => a + Math.pow(b - m, 2), 0) / (arr.length - 1);
+
+    const m1 = mean(expRaw);
+    const m2 = mean(ctrlRaw);
+    const v1 = varS(expRaw, m1);
+    const v2 = varS(ctrlRaw, m2);
+    const tSe = Math.sqrt(v1 / 8 + v2 / 8);
+    const tVal = Math.abs(m1 - m2) / tSe;
+    const tP = 2 * (1 - normalCDF(tVal));
+
+    // Combined ranks (1 .. 16)
+    const all = [
+      ...expRaw.map((v) => ({ g: 'exp', v })),
+      ...ctrlRaw.map((v) => ({ g: 'ctrl', v })),
+    ].sort((a, b) => a.v - b.v);
+    all.forEach((it, idx) => {
+      it.rank = idx + 1;
+    });
+
+    const expMeanRank =
+      all.filter((x) => x.g === 'exp').reduce((s, x) => s + x.rank, 0) / 8;
+    const ctrlMeanRank =
+      all.filter((x) => x.g === 'ctrl').reduce((s, x) => s + x.rank, 0) / 8;
+    // Since all 8 exp < all 8 ctrl, U = 0, Z = -3.36, exact p = .0002 (< .001) regardless of outlier!
+    const chartData = [
+      {
+        metric: '實驗組 (n=8)',
+        rawMean: Number(m1.toFixed(1)),
+        meanRank: Number(expMeanRank.toFixed(2)),
+      },
+      {
+        metric: '對照組 (n=8)',
+        rawMean: Number(m2.toFixed(1)),
+        meanRank: Number(ctrlMeanRank.toFixed(2)),
+      },
+    ];
+
+    return {
+      tVal: tVal.toFixed(2),
+      tPDisplay: tP < 0.001 ? '< .001' : tP.toFixed(3).replace(/^0/, ''),
+      tSig: tP < 0.05,
+      expMeanRank: expMeanRank.toFixed(2),
+      ctrlMeanRank: ctrlMeanRank.toFixed(2),
+      chartData,
+    };
+  }, [hasOutlier]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-violet-200 dark:border-violet-900/70 bg-gradient-to-br from-violet-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            小樣本（每組 8 人）抗極端值對決：獨立 t 檢定 vs. Mann-Whitney U 檢定
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            實驗組全體秒數（82~115 秒）明明每一人都快於對照組（122~175 秒），勾選混入 1 位卡關 1,180 秒受試者看看誰會失靈！
+          </p>
+        </div>
+        <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hasOutlier}
+            onChange={(e) => setHasOutlier(e.target.checked)}
+            className="accent-rose-600 w-4 h-4"
+          />
+          <span>對照組第 8 人卡關 1,180 秒（極端離群值）</span>
+        </label>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
+        <div
+          className={`rounded-xl p-3.5 border ${
+            comp.tSig
+              ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800'
+              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800'
+          }`}
+        >
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            ❌ 若誤用母數「獨立樣本 t 檢定」：
+          </div>
+          <div className="font-mono font-extrabold text-base mt-1">
+            |t| = {comp.tVal}, p {comp.tPDisplay.startsWith('<') ? comp.tPDisplay : `= ${comp.tPDisplay}`}
+          </div>
+          <div className="text-xs mt-1 text-slate-600 dark:text-slate-300">
+            {comp.tSig
+              ? '無離群值時正常顯著'
+              : '冤案發生！被 1,180 秒炸大標準誤，明明全贏卻變成 p > .05 不顯著！'}
+          </div>
+        </div>
+
+        <div className="rounded-xl p-3.5 border bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 dark:border-emerald-800">
+          <div className="text-xs font-bold text-slate-700 dark:text-slate-200">
+            ✅ 改用無母數「Mann-Whitney U 檢定」：
+          </div>
+          <div className="font-mono font-extrabold text-base text-emerald-700 dark:text-emerald-300 mt-1">
+            U = 0.00, Z = -3.36, 精確 p &lt; .001 (r = .84)
+          </div>
+          <div className="text-xs mt-1 text-slate-600 dark:text-slate-300">
+            穩如泰山！無論第 8 人是 175 秒還是 1,180 秒都只是「第 16 名」，平均等級（{comp.expMeanRank} vs. {comp.ctrlMeanRank}）分毫不變！
+          </div>
+        </div>
+      </div>
+
+      <div className="h-48 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={comp.chartData} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="metric" tick={{ fontSize: 12 }} />
+            <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
+            <YAxis yAxisId="right" orientation="right" domain={[0, 16]} tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <Bar yAxisId="left" dataKey="rawMean" name="原始算術平均秒數 (易受極端值扭曲)" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+            <Bar yAxisId="right" dataKey="meanRank" name="Mann-Whitney 平均等級 (1~16 穩健)" fill="#7c3aed" radius={[6, 6, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 20. [Ch 15-2] K-Means 客群中心分群散佈圖模擬器 (k = 2 vs. k = 3 最佳分群)
+ * ============================================================================ */
+const RAW_STUDENTS = [
+  // Group A: High hours, High satisfaction (Active)
+  { x: 9.2, y: 4.6 }, { x: 8.8, y: 4.4 }, { x: 9.8, y: 4.8 }, { x: 8.5, y: 4.5 },
+  { x: 10.2, y: 4.7 }, { x: 9.5, y: 4.3 }, { x: 8.9, y: 4.6 }, { x: 10.5, y: 4.9 },
+  // Group B: Medium hours, Medium-high satisfaction (Steady)
+  { x: 6.1, y: 4.0 }, { x: 6.5, y: 3.9 }, { x: 5.8, y: 4.1 }, { x: 6.8, y: 4.2 },
+  { x: 6.3, y: 3.8 }, { x: 5.9, y: 3.9 }, { x: 6.6, y: 4.0 }, { x: 6.2, y: 4.1 },
+  // Group C: Low hours, Low satisfaction (Passive)
+  { x: 3.1, y: 3.1 }, { x: 3.6, y: 3.3 }, { x: 2.8, y: 2.9 }, { x: 3.9, y: 3.2 },
+  { x: 3.4, y: 3.0 }, { x: 2.5, y: 2.8 }, { x: 3.7, y: 3.4 },
+];
+
+export function KmeansClusterSim() {
+  const [kNum, setKNum] = useState(3);
+
+  const clusters = useMemo(() => {
+    if (kNum === 2) {
+      return [
+        {
+          name: '群一：中高投入混合群',
+          color: '#4f46e5',
+          pts: RAW_STUDENTS.slice(0, 16),
+        },
+        {
+          name: '群二：消極待援型',
+          color: '#e11d48',
+          pts: RAW_STUDENTS.slice(16),
+        },
+      ];
+    }
+    if (kNum === 4) {
+      return [
+        { name: '群一：頂尖狂熱型', color: '#10b981', pts: RAW_STUDENTS.slice(0, 4) },
+        { name: '群二：積極自主型', color: '#4f46e5', pts: RAW_STUDENTS.slice(4, 8) },
+        { name: '群三：穩健參與型', color: '#f59e0b', pts: RAW_STUDENTS.slice(8, 16) },
+        { name: '群四：消極待援型', color: '#e11d48', pts: RAW_STUDENTS.slice(16) },
+      ];
+    }
+    return [
+      { name: '集群一：積極自主型 (高時數×高滿意)', color: '#10b981', pts: RAW_STUDENTS.slice(0, 8) },
+      { name: '集群二：穩健參與型 (中時數×中上滿意)', color: '#4f46e5', pts: RAW_STUDENTS.slice(8, 16) },
+      { name: '集群三：消極待援型 (低時數×低滿意)', color: '#e11d48', pts: RAW_STUDENTS.slice(16) },
+    ];
+  }, [kNum]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-emerald-200 dark:border-emerald-900/70 bg-gradient-to-br from-emerald-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            K-Means 客群空間分群視覺化實驗室（比較 k = 2、k = 3 最佳群數、k = 4）
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            觀察 k = 3 時三個部落邊界最清晰；k = 2 強行把積極型與穩健型混成一團，k = 4 則把積極群切得太碎！
+          </p>
+        </div>
+        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 text-xs">
+          {[2, 3, 4].map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKNum(k)}
+              className={`px-3 py-1 rounded-lg font-bold transition ${
+                kNum === k
+                  ? 'bg-emerald-600 text-white'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              分 {k} 群 {k === 3 ? '★最佳' : ''}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="h-64 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.3} />
+            <XAxis type="number" dataKey="x" domain={[2, 11]} name="每週使用時數" unit="hr" tick={{ fontSize: 11 }} />
+            <YAxis type="number" dataKey="y" domain={[2.5, 5.1]} name="學習滿意度" tick={{ fontSize: 11 }} />
+            <ZAxis range={[95, 95]} />
+            <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            {clusters.map((cl, idx) => (
+              <Scatter key={idx} name={cl.name} data={cl.pts} fill={cl.color} />
+            ))}
+          </ScatterChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 21. [Ch 16-1] 離散機率分配模擬器：二項分配 B(n, p) vs. 卜瓦松分配 Poisson(λ)
+ * ============================================================================ */
+function comb(n, k) {
+  if (k < 0 || k > n) return 0;
+  if (k === 0 || k === n) return 1;
+  let r = 1;
+  for (let i = 1; i <= Math.min(k, n - k); i++) {
+    r = (r * (n - i + 1)) / i;
+  }
+  return r;
+}
+
+function factorial(k) {
+  let r = 1;
+  for (let i = 2; i <= k; i++) r *= i;
+  return r;
+}
+
+export function DiscreteProbSim() {
+  const [distMode, setDistMode] = useState('binom'); // 'binom' | 'poisson'
+  const [nTrials, setNTrials] = useState(10);
+  const [pSucc, setPSucc] = useState(0.7);
+  const [lambdaVal, setLambdaVal] = useState(3.0);
+
+  const dist = useMemo(() => {
+    if (distMode === 'binom') {
+      const bars = Array.from({ length: nTrials + 1 }, (_, x) => {
+        const prob = comb(nTrials, x) * Math.pow(pSucc, x) * Math.pow(1 - pSucc, nTrials - x);
+        return { x, prob: Number(prob.toFixed(4)) };
+      });
+      return {
+        mean: (nTrials * pSucc).toFixed(2),
+        variance: (nTrials * pSucc * (1 - pSucc)).toFixed(2),
+        bars,
+      };
+    }
+
+    const maxX = Math.max(10, Math.ceil(lambdaVal + 4 * Math.sqrt(lambdaVal)));
+    const bars = Array.from({ length: maxX + 1 }, (_, x) => {
+      const prob = (Math.exp(-lambdaVal) * Math.pow(lambdaVal, x)) / factorial(x);
+      return { x, prob: Number(prob.toFixed(4)) };
+    });
+    return {
+      mean: lambdaVal.toFixed(2),
+      variance: lambdaVal.toFixed(2),
+      bars,
+    };
+  }, [distMode, nTrials, pSucc, lambdaVal]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-sky-200 dark:border-sky-900/70 bg-gradient-to-br from-sky-50/60 via-white to-slate-50 dark:from-slate-900 dark:via-slate-900 dark:to-sky-950/25 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            離散機率分配動態實驗室：二項分配 B(n, p) 與 卜瓦松分配 Poisson(λ)
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            切換兩種離散分配並拉動參數，驗證二項分配 Var = np(1-p) &lt; E(X) 與卜瓦松分配 E(X) = Var(X) = λ！
+          </p>
+        </div>
+        <div className="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-1 text-xs">
+          <button
+            type="button"
+            onClick={() => setDistMode('binom')}
+            className={`px-3 py-1 rounded-lg font-bold ${
+              distMode === 'binom' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            二項分配 B(n, p)
+          </button>
+          <button
+            type="button"
+            onClick={() => setDistMode('poisson')}
+            className={`px-3 py-1 rounded-lg font-bold ${
+              distMode === 'poisson' ? 'bg-sky-600 text-white' : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            卜瓦松分配 Poisson(λ)
+          </button>
+        </div>
+      </div>
+
+      {distMode === 'binom' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+          <div className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex justify-between text-xs font-semibold mb-1">
+              <span>獨立試驗總次數 (n)</span>
+              <span className="font-mono text-sky-600">{nTrials} 次</span>
+            </div>
+            <input
+              type="range"
+              min="4"
+              max="20"
+              step="1"
+              value={nTrials}
+              onChange={(e) => setNTrials(parseInt(e.target.value, 10))}
+              className="w-full accent-sky-600 cursor-pointer"
+            />
+          </div>
+          <div className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+            <div className="flex justify-between text-xs font-semibold mb-1">
+              <span>單次成功機率 (p)</span>
+              <span className="font-mono text-sky-600">{pSucc.toFixed(2)}</span>
+            </div>
+            <input
+              type="range"
+              min="0.10"
+              max="0.90"
+              step="0.05"
+              value={pSucc}
+              onChange={(e) => setPSucc(parseFloat(e.target.value))}
+              className="w-full accent-sky-600 cursor-pointer"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="bg-white dark:bg-slate-800/90 p-3 rounded-xl border border-slate-200 dark:border-slate-700 mb-4">
+          <div className="flex justify-between text-xs font-semibold mb-1">
+            <span>單位時間／空間平均發生率 (λ)</span>
+            <span className="font-mono text-sky-600">λ = {lambdaVal.toFixed(1)} 次</span>
+          </div>
+          <input
+            type="range"
+            min="0.5"
+            max="9.0"
+            step="0.5"
+            value={lambdaVal}
+            onChange={(e) => setLambdaVal(parseFloat(e.target.value))}
+            className="w-full accent-sky-600 cursor-pointer"
+          />
+        </div>
+      )}
+
+      <div className="rounded-xl bg-white dark:bg-slate-800/90 p-2.5 mb-4 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-center">
+        理論期望值 E(X) = <strong className="text-sky-600">{dist.mean}</strong>
+        ｜理論變異數 Var(X) = <strong className="text-emerald-600">{dist.variance}</strong>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={dist.bars} margin={{ top: 10, right: 15, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="x" tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Bar dataKey="prob" name="單點發生機率 P(X = x)" fill="#0284c7" radius={[6, 6, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
+/* ============================================================================
+ * 22. [Ch 16-4] 標準常態分配 Z ~ N(0, 1) 雙尾／單尾面積與 p 值動態著色儀
+ * ============================================================================ */
+export function NormalZAreaSim() {
+  const [zCut, setZCut] = useState(1.96);
+
+  const area = useMemo(() => {
+    const upperTail = 1 - normalCDF(zCut);
+    const twoTailedP = 2 * upperTail;
+    const centralArea = (1 - twoTailedP) * 100;
+
+    const pts = [];
+    for (let z = -3.8; z <= 3.8; z += 0.1) {
+      const pdf = (1 / Math.sqrt(2 * Math.PI)) * Math.exp(-0.5 * z * z);
+      const isTail = Math.abs(z) >= zCut;
+      pts.push({
+        z: Number(z.toFixed(1)),
+        central: !isTail ? Number(pdf.toFixed(4)) : 0,
+        tail: isTail ? Number(pdf.toFixed(4)) : 0,
+      });
+    }
+
+    return {
+      centralPct: centralArea.toFixed(2),
+      upperStr: upperTail < 0.0005 ? '< .0005' : upperTail.toFixed(4).replace(/^0/, ''),
+      twoTailedStr: twoTailedP < 0.001 ? '< .001' : twoTailedP.toFixed(4).replace(/^0/, ''),
+      isSig05: twoTailedP <= 0.0505,
+      pts,
+    };
+  }, [zCut]);
+
+  return (
+    <div className="my-6 rounded-2xl border border-indigo-200 dark:border-indigo-900/70 bg-gradient-to-br from-indigo-50/70 via-white to-rose-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/30 p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h4 className="font-bold text-slate-900 dark:text-white text-base">
+            全書大總結：標準常態分配 Z ~ N(0, 1) 信賴區間面積與雙尾 p 值著色儀
+          </h4>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            點選下方快捷臨界值按鈕，親眼見證 1.96、2.58 與 3.29 如何切出全書所有統計檢定的雙尾 p 值（紅色兩尾面積）！
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { z: 1.0, tag: '±1.00 (68.3%)' },
+            { z: 1.645, tag: '±1.645 (單尾.05)' },
+            { z: 1.96, tag: '±1.96 (*p=.05)' },
+            { z: 2.58, tag: '±2.58 (**p=.01)' },
+            { z: 3.29, tag: '±3.29 (***p=.001)' },
+          ].map((b) => (
+            <button
+              key={b.z}
+              type="button"
+              onClick={() => setZCut(b.z)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold border transition ${
+                Math.abs(zCut - b.z) < 0.01
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {b.tag}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 mb-4">
+        <div className="flex justify-between text-xs font-semibold mb-1">
+          <span>檢定統計量絕對值切點 |Z|</span>
+          <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">
+            |Z| = {zCut.toFixed(3)}
+          </span>
+        </div>
+        <input
+          type="range"
+          min="0.40"
+          max="3.50"
+          step="0.02"
+          value={zCut}
+          onChange={(e) => setZCut(parseFloat(e.target.value))}
+          className="w-full accent-indigo-600 cursor-pointer"
+        />
+      </div>
+
+      <div className="grid grid-cols-3 gap-2.5 mb-4 text-center">
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-2.5 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">中央涵蓋面積 [-Z, +Z]</div>
+          <div className="text-base font-mono font-bold text-indigo-600 dark:text-indigo-400">
+            {area.centralPct}%
+          </div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-2.5 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">單尾右端面積 P(Z &gt; z)</div>
+          <div className="text-base font-mono font-bold text-slate-800 dark:text-slate-200">
+            {area.upperStr}
+          </div>
+        </div>
+        <div className="rounded-xl bg-white dark:bg-slate-800/90 p-2.5 border border-slate-200 dark:border-slate-700">
+          <div className="text-[11px] text-slate-500">雙尾總拒絕域 (即雙尾 p 值!)</div>
+          <div className={`text-base font-mono font-extrabold ${area.isSig05 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-600'}`}>
+            p {area.twoTailedStr.startsWith('<') ? area.twoTailedStr : `= ${area.twoTailedStr}`}
+          </div>
+        </div>
+      </div>
+
+      <div className="h-56 w-full bg-white dark:bg-slate-900/90 rounded-xl p-3 border border-slate-200 dark:border-slate-800">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={area.pts} margin={{ top: 10, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" opacity={0.25} />
+            <XAxis dataKey="z" type="number" domain={[-3.8, 3.8]} tick={{ fontSize: 11 }} />
+            <YAxis tick={{ fontSize: 11 }} />
+            <Tooltip contentStyle={{ borderRadius: '10px', fontSize: '12px', backgroundColor: '#1e293b', color: '#f8fafc', border: 'none' }} />
+            <Legend wrapperStyle={{ fontSize: '12px' }} />
+            <ReferenceLine x={0} stroke="#64748b" strokeDasharray="3 3" />
+            <Area type="monotone" dataKey="central" name="中央信賴區間面積" stroke="#4f46e5" fill="#6366f1" fillOpacity={0.3} strokeWidth={2} />
+            <Area type="monotone" dataKey="tail" name="雙尾極端拒絕域面積 (p 值)" stroke="#e11d48" fill="#f43f5e" fillOpacity={0.65} strokeWidth={2} />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+}
+
 export function RenderSectionWidget({ widgetId }) {
   switch (widgetId) {
     case 'sampling-pvalue-sim':
@@ -2471,6 +2978,14 @@ export function RenderSectionWidget({ widgetId }) {
       return <ModerationSlopeSim />;
     case 'multigroup-chi2-calc':
       return <MultigroupChi2Calc />;
+    case 'nonparam-rank-sim':
+      return <NonparamRankSim />;
+    case 'kmeans-cluster-sim':
+      return <KmeansClusterSim />;
+    case 'discrete-prob-sim':
+      return <DiscreteProbSim />;
+    case 'normal-z-area-sim':
+      return <NormalZAreaSim />;
     default:
       return null;
   }

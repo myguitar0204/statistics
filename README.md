@@ -1,6 +1,7 @@
 # 論文統計實戰互動學習網（SPSS / AMOS 導向 · APA 第七版）
 
 專為零基礎量化研究碩博士生打造的互動式統計實戰與論文寫作平台。
+線上正式版網址：**https://myguitar0204.github.io/statistics/**
 
 ## 啟動方式
 
@@ -11,10 +12,25 @@ npm run dev
 
 開啟瀏覽器前往 `http://localhost:5173` 即可使用。
 
-## 專案架構
+## 核心特色與完整 16 章架構（全 56 單元 100% 完稿）
 
-- `src/data/chapters/ch01.js` ～ `ch16.js`：模組化 16 章教材內容（Phase 1 已完整建置 Ch01～Ch03 共 12 小節五大標準模組，Ch04～Ch16 已建立擴充框架）。
-- `src/components/InteractiveWidgets.jsx`：基於 Recharts 的 6 座統計互動實驗室（樣本數與 p 值模擬、常態偏態與遺漏碼災難模擬、反向題對稱計分器、極端組 27% 決斷值 CR 圖表、Spearman-Brown 信度曲線、CR & AVE 即時計算器、信效度標靶圖）。
-- `src/components/DecisionTreeTool.jsx`：「我該用哪種統計方法？」自變數 × 依變數互動決策樹。
-- `src/components/DatasetDownloadCenter.jsx`：2 份支援 SPSS / AMOS 實作演練的 UTF-8 BOM `.csv` 模擬問卷資料集與線上編碼簿預覽。
-- `src/components/SectionViewer.jsx` & `src/components/Sidebar.jsx`：五大教學模組閱讀器、三線表紅框重點連動、APA 第七版一鍵複製範本、情境小測驗及 `localStorage` 學習進度追蹤。
+- **`src/data/chapters/ch01.js` ～ `ch16.js`**：完整 16 章、56 個小節模組化教材，每一小節均固定配備 **5 大實戰模組**（① 白話觀念比喻與教授口試避坑指南、② 使用時機與統計假設、③ SPSS / AMOS 逐步選單操作路徑、④ 紅框標註 3 大關鍵數值之三線表模擬報表 ＋ 一鍵複製 APA 第七版繁體中文寫作範本、⑤ 即時批改附詳解情境小測驗）。
+  - **Ch01** SPSS概述及資料處理（`1-1 ~ 1-5`）
+  - **Ch02** 項目分析（`2-1 ~ 2-4`）
+  - **Ch03** 信度與效度分析（`3-1 ~ 3-3`）
+  - **Ch04** 敘述統計與 t 檢定（`4-1 ~ 4-5`：含單一樣本、獨立樣本與成對樣本 t 檢定）
+  - **Ch05** 交叉分析（`5-1 ~ 5-3`：列聯表、卡方獨立性、Fisher 精確檢定與調整後殘差）
+  - **Ch06** 探索型因素分析（`6-1 ~ 6-2`）
+  - **Ch07** 結構方程模式－驗證型因素分析（`7-1 ~ 7-2`：AMOS CFA、違犯估計與 MI 修正規範）
+  - **Ch08** 單因子變異數分析（`8-1 ~ 8-2`：F / Welch 檢定與 Scheffé / Games-Howell 事後比較）
+  - **Ch09** 相關分析（`9-1 ~ 9-3`：Pearson 積差相關與 Spearman 等級相關）
+  - **Ch10** 虛擬變數與迴歸分析（`10-1 ~ 10-3`：OLS 多元迴歸、VIF、k-1 虛擬變數與階層迴歸）
+  - **Ch11** 徑路分析（`11-1 ~ 11-2`：直接、間接與總效果分解）
+  - **Ch12** 中介變數與干擾變數（`12-1 ~ 12-5`：SPSS PROCESS / AMOS 5,000 次拔靴法、中心化與簡單斜率圖）
+  - **Ch13** 結構方程模式－結構模式分析（`13-1 ~ 13-3`：CB-SEM vs. PLS-SEM、結構路徑與多群組比較 Δχ²）
+  - **Ch14** 無母數檢定（`14-1 ~ 14-8`：適合度、二項式、K-S、Mann-Whitney U、Wilcoxon、Kruskal-Wallis、Friedman）
+  - **Ch15** 集群分析（`15-1 ~ 15-2`：Ward 階層式 ＋ K-Means 兩階段分群與外部效標驗證）
+  - **Ch16** 隨機機率（`16-1 ~ 16-4`：二項、超幾何、卜瓦松與標準常態分配 Z 臨界值總結）
+- **`src/components/InteractiveWidgets.jsx`**：基於 Recharts 的 **22 座互動統計實驗室與論文計算器**（含 CR/AVE 即時計算器、AMOS 配適度一鍵體檢儀、多群組 Δχ² 計算器、拔靴中介診斷儀、±1 SD 簡單斜率繪製器、標準常態雙尾 p 值面積著色儀等）。
+- **`src/components/DecisionTreeTool.jsx`**：獨立「我該用哪種統計方法？」自變數 × 依變數互動決策樹。
+- **`src/components/DatasetDownloadCenter.jsx`**：2 份可直接匯入 SPSS / AMOS 跟著實作的 UTF-8 BOM 防亂碼 `.csv` 模擬問卷資料集與線上編碼簿預覽。

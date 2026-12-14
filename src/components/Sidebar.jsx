@@ -23,10 +23,18 @@ export default function Sidebar({
   const [expandedChs, setExpandedChs] = useState(() => {
     const init = {};
     chapters.forEach((ch) => {
-      init[ch.id] = ch.status === 'ready' || ch.id === activeChapterId;
+      init[ch.id] = ch.id === 'ch01' || ch.id === activeChapterId;
     });
     return init;
   });
+
+  const handleExpandAll = (expand) => {
+    const next = {};
+    chapters.forEach((ch) => {
+      next[ch.id] = expand;
+    });
+    setExpandedChs(next);
+  };
 
   const toggleExpand = (chId) => {
     setExpandedChs((prev) => ({ ...prev, [chId]: !prev[chId] }));
@@ -102,37 +110,41 @@ export default function Sidebar({
           )}
         </div>
 
-        {/* Ready Chapters Progress */}
-        <div className="mb-2.5">
-          <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            <span>
-              已開放實戰章節 (Ch01-Ch{chapters.filter((c) => c.status === 'ready').slice(-1)[0]?.number || '03'})
-            </span>
-            <span className="font-mono text-indigo-600 dark:text-indigo-400">
-              {stats.readyDone} / {stats.readyTotal} ({stats.readyPct}%)
-            </span>
-          </div>
-          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-indigo-500 to-emerald-500 transition-all duration-300"
-              style={{ width: `${stats.readyPct}%` }}
-            />
-          </div>
-        </div>
-
-        {/* Full 16 Chapters Progress */}
+        {/* Full 16 Chapters Complete Progress */}
         <div>
-          <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-            <span>全 16 章總體課綱進度</span>
-            <span className="font-mono">
+          <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            <span>全 16 章（56 單元）學習總進度</span>
+            <span className="font-mono text-indigo-600 dark:text-indigo-400">
               {stats.allDone} / {stats.allTotal} ({stats.allPct}%)
             </span>
           </div>
-          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+          <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
-              className="h-full bg-indigo-500/70 transition-all duration-300"
+              className="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-emerald-500 transition-all duration-300"
               style={{ width: `${stats.allPct}%` }}
             />
+          </div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
+              ✓ Ch01～Ch16 全教材已開放
+            </span>
+            <div className="space-x-2">
+              <button
+                type="button"
+                onClick={() => handleExpandAll(true)}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400"
+              >
+                全部展開
+              </button>
+              <span>·</span>
+              <button
+                type="button"
+                onClick={() => handleExpandAll(false)}
+                className="hover:text-indigo-600 dark:hover:text-indigo-400"
+              >
+                全部收合
+              </button>
+            </div>
           </div>
         </div>
       </div>
